@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>옴의 법칙 (V = IR) 인터랙티브 시뮬레이션</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --volt-color: #f59e0b;
+      --curr-color: #22d3ee;
+      --res-color: #f43f5e;
+      --ok-color: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 상단 헤더 및 모드 탭 */
+    header {
+      background-color: var(--panel);
+      border-bottom: 1px solid var(--panel-border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-area h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-area span {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    /* 3단 레이아웃 */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 310px 1fr 350px;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1640px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1180px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 제어 슬라이더 */
+    .control-group {
+      background: rgba(15, 23, 42, 0.5);
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .val-badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .v-badge { background: rgba(245, 158, 11, 0.2); color: var(--volt-color); }
+    .r-badge { background: rgba(244, 63, 94, 0.2); color: var(--res-color); }
+
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .preset-btn {
+      background: var(--bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      padding: 6px 4px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* 스위치 및 직병렬 토글 */
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .action-btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+      font-size: 0.9rem;
+    }
+
+    .action-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .action-btn.on {
+      background: var(--ok-color);
+      color: #052e16;
+      border-color: var(--ok-color);
+    }
+
+    .action-btn.primary {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .action-btn.primary:hover {
+      filter: brightness(1.08);
+    }
+
+    /* 중앙 캔버스 영역 */
+    .canvas-wrapper {
+      position: relative;
+      flex: 1;
+      min-height: 360px;
+      background: #090d16;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    canvas#circuitCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(244, 63, 94, 0.92);
+      color: white;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 15px rgba(244, 63, 94, 0.4);
+      z-index: 5;
+    }
+
+    /* 미션 퀴즈 박스 */
+    .mission-box {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mission-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      color: var(--accent);
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .mission-progress {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .m-dot {
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--panel-border);
+      color: var(--muted);
+    }
+
+    .m-dot.done {
+      background: var(--ok-color);
+      color: #052e16;
+      border-color: var(--ok-color);
+      font-weight: 700;
+    }
+
+    /* 실험 데이터 기록표 */
+    .data-log-section {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .data-log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .data-log-header h3 {
+      font-size: 0.92rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .log-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .sm-btn {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--panel-border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .sm-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .sm-btn.record {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    .sm-btn.record:hover {
+      color: #0f172a;
+      filter: brightness(1.08);
+    }
+
+    .table-scroll {
+      max-height: 165px;
+      overflow-y: auto;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      background: #090d16;
+    }
+
+    table.log-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      text-align: center;
+    }
+
+    table.log-table th {
+      position: sticky;
+      top: 0;
+      background: #1e293b;
+      color: var(--muted);
+      padding: 7px 6px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    table.log-table td {
+      padding: 6px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+      font-family: monospace;
+    }
+
+    .del-row-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .del-row-btn:hover {
+      color: var(--res-color);
+    }
+
+    /* 우측 PhET 수식 및 그래프 */
+    .phet-formula-box {
+      background: #090d16;
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      height: 120px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .sym {
+      font-weight: 900;
+      transition: font-size 0.1s ease-out;
+      line-height: 1;
+    }
+
+    .sym-v { color: var(--volt-color); }
+    .sym-i { color: var(--curr-color); }
+    .sym-r { color: var(--res-color); }
+    .sym-eq { color: var(--muted); font-size: 2rem; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .metric-card {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .metric-card .label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-card .value {
+      font-size: 1.12rem;
+      font-weight: 700;
+      font-family: monospace;
+    }
+
+    canvas#graphCanvas {
+      width: 100%;
+      height: 205px;
+      background: #090d16;
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+    }
+
+    .legend {
+      display: flex;
+      justify-content: space-around;
+      font-size: 0.78rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* 미션 완료 인증 배지 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .cert-modal {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      max-width: 460px;
+      width: 100%;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .cert-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .cert-inputs input {
+      background: var(--bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .cert-inputs input:focus {
+      border-color: var(--accent);
+    }
+
+    /* 캡처용 인증 배지 카드 */
+    .badge-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0c4a6e 100%);
+      border: 2px solid #38bdf8;
+      border-radius: 14px;
+      padding: 22px 18px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.25);
+    }
+
+    .badge-seal {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 10px;
+      border-radius: 50%;
+      background: rgba(16, 185, 129, 0.18);
+      border: 2px solid var(--ok-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.7rem;
+    }
+
+    .badge-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: -0.3px;
+    }
+
+    .badge-sub {
+      font-size: 0.82rem;
+      color: var(--accent);
+      margin-top: 2px;
+      margin-bottom: 14px;
+      font-weight: 600;
+    }
+
+    .badge-student {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
+    .badge-student .st-info {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--volt-color);
+    }
+
+    .badge-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>⚡ 옴의 법칙 (V = IR) 실험실</h1>
+    <span>전압·저항 변화에 따른 전류 및 소비전력 실시간 시뮬레이션</span>
+  </div>
+  <div class="mode-tabs">
+    <button class="tab-btn active" data-mode="basic">기본 단일 회로</button>
+    <button class="tab-btn" data-mode="compound">직렬·병렬 회로</button>
+    <button class="tab-btn" data-mode="mission">미션 퀴즈</button>
+  </div>
+</header>
+
+<main>
+  <!-- 좌측 제어 패널 -->
+  <section class="panel">
+    <div class="panel-title">
+      <span>🎛️ 회로 제어 패널</span>
+    </div>
+
+    <!-- 회로 스위치 -->
+    <div class="btn-row">
+      <button id="switchBtn" class="action-btn on">스위치: 닫힘 (ON)</button>
+      <button id="resetFuseBtn" class="action-btn" style="display:none;">퓨즈 교체</button>
+    </div>
+
+    <!-- 직병렬 선택 (응용 모드 전용) -->
+    <div id="topologyControl" class="control-group" style="display:none;">
+      <div class="control-header"><span>연결 방식 선택</span></div>
+      <div class="btn-row">
+        <button id="seriesBtn" class="action-btn on">직렬 연결</button>
+        <button id="parallelBtn" class="action-btn">병렬 연결</button>
+      </div>
+    </div>
+
+    <!-- 전압 제어 -->
+    <div class="control-group">
+      <div class="control-header">
+        <span>전압 (V)</span>
+        <span id="vDisplay" class="val-badge v-badge">9.0 V</span>
+      </div>
+      <input type="range" id="vSlider" min="1" max="30" step="0.5" value="9" />
+      <div class="presets">
+        <button class="preset-btn" data-v="1.5">건전지 1.5V</button>
+        <button class="preset-btn" data-v="5">USB 5V</button>
+        <button class="preset-btn" data-v="24">산업용 24V</button>
+      </div>
+    </div>
+
+    <!-- 저항 1 제어 -->
+    <div class="control-group">
+      <div class="control-header">
+        <span id="r1Label">저항 (R)</span>
+        <span id="r1Display" class="val-badge r-badge">30 Ω</span>
+      </div>
+      <input type="range" id="r1Slider" min="5" max="100" step="1" value="30" />
+      <div class="presets">
+        <button class="preset-btn" data-r1="10">작은 저항 10Ω</button>
+        <button class="preset-btn" data-r1="50">중간 50Ω</button>
+        <button class="preset-btn" data-r1="100">큰 저항 100Ω</button>
+      </div>
+    </div>
+
+    <!-- 저항 2 제어 (직병렬 모드 전용) -->
+    <div id="r2Control" class="control-group" style="display:none;">
+      <div class="control-header">
+        <span>저항 2 (R₂)</span>
+        <span id="r2Display" class="val-badge r-badge">30 Ω</span>
+      </div>
+      <input type="range" id="r2Slider" min="5" max="100" step="1" value="30" />
+    </div>
+
+    <!-- 측정 기록 빠른 버튼 -->
+    <button id="quickRecordBtn" class="action-btn primary">📌 현재 측정값 표에 기록하기</button>
+
+    <!-- 안전 퓨즈 안내 -->
+    <div style="font-size:0.8rem; color:var(--muted); line-height:1.45;">
+      💡 <b>안전 장치:</b> 회로 전류가 <b>0.50 A (500 mA)</b>를 초과하면 과전류 보호 퓨즈가 끊어집니다.
+    </div>
+  </section>
+
+  <!-- 중앙 시뮬레이션 캔버스 및 실험 데이터 기록표 -->
+  <section class="panel">
+    <div class="panel-title">
+      <span>🔬 실시간 회로 시각화</span>
+      <span id="circuitStatus" style="font-size:0.85rem; color:var(--ok-color);">● 정상 통전 중</span>
+    </div>
+
+    <!-- 미션 퀴즈 안내창 -->
+    <div id="missionBox" class="mission-box">
+      <div class="mission-header">
+        <span id="missionTitle">🎯 미션 1: 정확한 전류 제어</span>
+        <div class="mission-progress">
+          <span id="mBadge0" class="m-dot">1번</span>
+          <span id="mBadge1" class="m-dot">2번</span>
+          <span id="mBadge2" class="m-dot">3번</span>
+          <button id="openCertBtn" class="sm-btn record" style="display:none;">🏆 인증 배지 발급</button>
+          <button id="nextMissionBtn" class="preset-btn" style="padding:4px 10px;">다음 문제 ➔</button>
+        </div>
+      </div>
+      <p id="missionDesc" style="font-size:0.9rem;">전압과 저항을 조절하여 회로에 흐르는 전류(I)를 <b>0.25 A</b> (±0.01A)로 맞추세요.</p>
+      <div id="missionFeedback" style="font-size:0.85rem; font-weight:700; color:var(--volt-color);">진행 중...</div>
+    </div>
+
+    <div class="canvas-wrapper">
+      <div id="fuseBanner" class="overlay-banner">
+        ⚠️ 과전류(0.50A 초과)로 퓨즈가 단선되었습니다!
+      </div>
+      <canvas id="circuitCanvas"></canvas>
+    </div>
+
+    <div class="legend">
+      <span>🟡 노란색: 전압(전위차) 압력</span>
+      <span>🔵 하늘색 입자: 전류(전하 이동 속도)</span>
+      <span>🔴 붉은 발열: 저항 및 소비전력</span>
+    </div>
+
+    <!-- 실험 데이터 기록표 -->
+    <div class="data-log-section">
+      <div class="data-log-header">
+        <h3>📋 실험 데이터 기록표 (<span id="logCount">0</span>건)</h3>
+        <div class="log-actions">
+          <button id="tableRecordBtn" class="sm-btn record">+ 측정 기록</button>
+          <button id="exportCsvBtn" class="sm-btn">CSV 저장</button>
+          <button id="clearLogBtn" class="sm-btn">전체 삭제</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>회차</th>
+              <th>회로 구성</th>
+              <th>전압 V (V)</th>
+              <th>합성저항 R (Ω)</th>
+              <th>전류 I (A)</th>
+              <th>소비전력 P (W)</th>
+              <th>삭제</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody">
+            <tr id="emptyLogRow">
+              <td colspan="7" style="color:var(--muted); padding:14px;">
+                '측정 기록' 버튼을 눌러 실험 데이터를 누적하세요.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 우측 데이터 및 수식 패널 -->
+  <section class="panel">
+    <div class="panel-title">
+      <span>📊 실시간 수식 및 V-I 그래프</span>
+    </div>
+
+    <!-- PhET 스타일 동적 수식 -->
+    <div class="phet-formula-box" title="값에 비례하여 기호 크기가 변합니다">
+      <span id="symV" class="sym sym-v">V</span>
+      <span class="sym-eq">=</span>
+      <span id="symI" class="sym sym-i">I</span>
+      <span class="sym-eq">×</span>
+      <span id="symR" class="sym sym-r">R</span>
+    </div>
+
+    <!-- 계측값 카드 -->
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="label">전체 전류 (I)</div>
+        <div id="totalCurrentVal" class="value" style="color:var(--curr-color);">0.30 A</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">합성 저항 (R_eq)</div>
+        <div id="eqResVal" class="value" style="color:var(--res-color);">30.0 Ω</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">소비 전력 (P = VI)</div>
+        <div id="powerVal" class="value" style="color:var(--volt-color);">2.70 W</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">분배 정보</div>
+        <div id="splitVal" class="value" style="font-size:0.85rem; color:var(--text);">단일 소자</div>
+      </div>
+    </div>
+
+    <!-- V-I 특성 그래프 -->
+    <div>
+      <div style="font-size:0.85rem; color:var(--muted); margin-bottom:6px;">
+        V-I 특성 곡선 (기울기 = 1/R)
+      </div>
+      <canvas id="graphCanvas" width="320" height="205"></canvas>
+    </div>
+  </section>
+</main>
+
+<!-- 미션 완료 인증 배지 모달 -->
+<div id="certModalBackdrop" class="modal-backdrop">
+  <div class="cert-modal">
+    <div class="panel-title" style="padding-bottom:8px;">
+      <span>🏆 옴의 법칙 실험 미션 완료 인증</span>
+      <button id="closeCertBtn" class="del-row-btn" style="font-size:1.1rem;">✕</button>
+    </div>
+
+    <div class="cert-inputs">
+      <input type="text" id="studentIdInput" placeholder="학번 입력 (예: 20315)" maxlength="15" />
+      <input type="text" id="studentNameInput" placeholder="이름 입력 (예: 김과학)" maxlength="15" />
+    </div>
+
+    <!-- 캡처 영역 -->
+    <div class="badge-card" id="badgeCaptureArea">
+      <div class="badge-seal">⚡</div>
+      <div class="badge-title">옴의 법칙(V = IR) 마스터 인증서</div>
+      <div class="badge-sub">ALL 3 EXPERIMENTAL MISSIONS CLEARED</div>
+
+      <div class="badge-student">
+        <div class="st-info" id="badgeStudentDisplay">학번 / 이름을 입력하세요</div>
+      </div>
+
+      <div class="badge-meta">
+        <div>완료 항목: 전류 제어 · 소비전력 조절 · 고전압 안전 실험</div>
+        <div id="badgeTimestamp">인증 시각: -</div>
+        <div id="badgeRecordSummary">기록된 실험 데이터: 0건</div>
+      </div>
+    </div>
+
+    <p style="font-size:0.8rem; color:var(--muted); text-align:center;">
+      📸 학번과 이름을 입력한 뒤 화면을 캡처하여 과제방에 제출하세요.
+    </p>
+  </div>
+</div>
+
+<script>
+  // 상태 변수
+  const state = {
+    mode: 'basic',        // 'basic' | 'compound' | 'mission'
+    topology: 'series',   // 'series' | 'parallel'
+    switchClosed: true,
+    fuseBlown: false,
+    V: 9.0,
+    R1: 30,
+    R2: 30,
+    I: 0.3,
+    Req: 30,
+    P: 2.7,
+    electronOffset: 0,
+    sparks: [],
+    missionIdx: 0,
+    completedMissions: [false, false, false],
+    certAutoShown: false,
+    logs: []
+  };
+
+  const MAX_CURRENT = 0.50; // 500mA 퓨즈 한계
+
+  const missions = [
+    {
+      title: "미션 1: 정확한 전류 제어",
+      desc: "전압과 저항을 조절하여 회로에 흐르는 전류(I)를 <b>0.25 A</b> (±0.01A)로 맞추세요.",
+      check: (s) => !s.fuseBlown && s.switchClosed && Math.abs(s.I - 0.25) <= 0.01
+    },
+    {
+      title: "미션 2: 목표 소비 전력 달성",
+      desc: "퓨즈가 끊어지지 않게 유지하면서 소비 전력(P)을 <b>6.0 W</b> (±0.2W)로 만드세요.",
+      check: (s) => !s.fuseBlown && s.switchClosed && Math.abs(s.P - 6.0) <= 0.2
+    },
+    {
+      title: "미션 3: 고전압·고저항 실험",
+      desc: "전압을 <b>24 V</b> 이상으로 설정하고, 전류를 <b>0.30 A</b> (±0.01A)로 유지하세요.",
+      check: (s) => !s.fuseBlown && s.switchClosed && s.V >= 24 && Math.abs(s.I - 0.30) <= 0.01
+    }
+  ];
+
+  // DOM 요소
+  const vSlider = document.getElementById('vSlider');
+  const r1Slider = document.getElementById('r1Slider');
+  const r2Slider = document.getElementById('r2Slider');
+  const switchBtn = document.getElementById('switchBtn');
+  const resetFuseBtn = document.getElementById('resetFuseBtn');
+  const seriesBtn = document.getElementById('seriesBtn');
+  const parallelBtn = document.getElementById('parallelBtn');
+
+  const circuitCanvas = document.getElementById('circuitCanvas');
+  const ctx = circuitCanvas.getContext('2d');
+  const graphCanvas = document.getElementById('graphCanvas');
+  const gtx = graphCanvas.getContext('2d');
+
+  // 탭 전환
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.mode = btn.dataset.mode;
+
+      const isCompound = state.mode === 'compound';
+      const isMission = state.mode === 'mission';
+
+      document.getElementById('topologyControl').style.display = isCompound ? 'block' : 'none';
+      document.getElementById('r2Control').style.display = isCompound ? 'block' : 'none';
+      document.getElementById('r1Label').textContent = isCompound ? '저항 1 (R₁)' : '저항 (R)';
+      document.getElementById('missionBox').style.display = isMission ? 'flex' : 'none';
+
+      if (isMission) loadMission(state.missionIdx);
+      recalculate();
+    });
+  });
+
+  // 직렬/병렬 전환
+  seriesBtn.addEventListener('click', () => {
+    state.topology = 'series';
+    seriesBtn.classList.add('on');
+    parallelBtn.classList.remove('on');
+    recalculate();
+  });
+
+  parallelBtn.addEventListener('click', () => {
+    state.topology = 'parallel';
+    parallelBtn.classList.add('on');
+    seriesBtn.classList.remove('on');
+    recalculate();
+  });
+
+  // 스위치 토글
+  switchBtn.addEventListener('click', () => {
+    state.switchClosed = !state.switchClosed;
+    switchBtn.textContent = state.switchClosed ? '스위치: 닫힘 (ON)' : '스위치: 열림 (OFF)';
+    switchBtn.classList.toggle('on', state.switchClosed);
+    recalculate();
+  });
+
+  // 퓨즈 교체
+  resetFuseBtn.addEventListener('click', () => {
+    state.fuseBlown = false;
+    state.switchClosed = false;
+    switchBtn.textContent = '스위치: 열림 (OFF)';
+    switchBtn.classList.remove('on');
+    resetFuseBtn.style.display = 'none';
+    document.getElementById('fuseBanner').style.display = 'none';
+    recalculate();
+  });
+
+  // 슬라이더 및 프리셋 이벤트
+  vSlider.addEventListener('input', (e) => { state.V = parseFloat(e.target.value); recalculate(); });
+  r1Slider.addEventListener('input', (e) => { state.R1 = parseFloat(e.target.value); recalculate(); });
+  r2Slider.addEventListener('input', (e) => { state.R2 = parseFloat(e.target.value); recalculate(); });
+
+  document.querySelectorAll('.preset-btn[data-v]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.V = parseFloat(btn.dataset.v);
+      vSlider.value = state.V;
+      recalculate();
+    });
+  });
+
+  document.querySelectorAll('.preset-btn[data-r1]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.R1 = parseFloat(btn.dataset.r1);
+      r1Slider.value = state.R1;
+      recalculate();
+    });
+  });
+
+  document.getElementById('nextMissionBtn').addEventListener('click', () => {
+    state.missionIdx = (state.missionIdx + 1) % missions.length;
+    loadMission(state.missionIdx);
+    recalculate();
+  });
+
+  function loadMission(idx) {
+    const m = missions[idx];
+    document.getElementById('missionTitle').textContent = `🎯 ${m.title}`;
+    document.getElementById('missionDesc').innerHTML = m.desc;
+  }
+
+  // ==============================
+  // 실험 데이터 기록표 기능
+  // ==============================
+  function recordMeasurement() {
+    let configLabel = '단일 회로';
+    if (state.mode === 'compound') {
+      configLabel = state.topology === 'series'
+        ? `직렬(${state.R1}+${state.R2}Ω)`
+        : `병렬(${state.R1}//${state.R2}Ω)`;
+    }
+    if (state.fuseBlown) configLabel += ' [단선]';
+    else if (!state.switchClosed) configLabel += ' [OFF]';
+
+    state.logs.push({
+      id: Date.now() + Math.random(),
+      config: configLabel,
+      V: state.V.toFixed(1),
+      R: state.Req.toFixed(1),
+      I: state.I.toFixed(2),
+      P: state.P.toFixed(2)
+    });
+
+    renderLogTable();
+  }
+
+  function renderLogTable() {
+    const tbody = document.getElementById('logTableBody');
+    document.getElementById('logCount').textContent = state.logs.length;
+
+    if (state.logs.length === 0) {
+      tbody.innerHTML = `
+        <tr id="emptyLogRow">
+          <td colspan="7" style="color:var(--muted); padding:14px;">
+            '측정 기록' 버튼을 눌러 실험 데이터를 누적하세요.
+          </td>
+        </tr>`;
+      return;
+    }
+
+    tbody.innerHTML = state.logs.map((row, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td style="font-family:sans-serif; font-size:0.78rem;">${row.config}</td>
+        <td style="color:var(--volt-color);">${row.V}</td>
+        <td style="color:var(--res-color);">${row.R}</td>
+        <td style="color:var(--curr-color); font-weight:700;">${row.I}</td>
+        <td>${row.P}</td>
+        <td><button class="del-row-btn" onclick="deleteLogRow(${idx})" title="삭제">✕</button></td>
+      </tr>
+    `).join('');
+
+    const scrollBox = tbody.closest('.table-scroll');
+    scrollBox.scrollTop = scrollBox.scrollHeight;
+  }
+
+  window.deleteLogRow = function(idx) {
+    state.logs.splice(idx, 1);
+    renderLogTable();
+  };
+
+  document.getElementById('quickRecordBtn').addEventListener('click', recordMeasurement);
+  document.getElementById('tableRecordBtn').addEventListener('click', recordMeasurement);
+
+  document.getElementById('clearLogBtn').addEventListener('click', () => {
+    state.logs = [];
+    renderLogTable();
+  });
+
+  document.getElementById('exportCsvBtn').addEventListener('click', () => {
+    if (state.logs.length === 0) {
+      alert('저장할 측정 데이터가 없습니다. 먼저 데이터를 기록해 주세요.');
+      return;
+    }
+    const header = '회차,회로구성,전압(V),합성저항(Ohm),전류(A),소비전력(W)\n';
+    const rows = state.logs.map((r, i) => `${i + 1},"${r.config}",${r.V},${r.R},${r.I},${r.P}`).join('\n');
+    const bom = '\uFEFF'; // 한글 깨짐 방지 UTF-8 BOM
+    const blob = new Blob([bom + header + rows], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `옴의법칙_실험데이터_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ==============================
+  // 미션 완료 인증 배지 모달 기능
+  // ==============================
+  const certBackdrop = document.getElementById('certModalBackdrop');
+  const studentIdInput = document.getElementById('studentIdInput');
+  const studentNameInput = document.getElementById('studentNameInput');
+
+  function updateBadgeStudentText() {
+    const sid = studentIdInput.value.trim();
+    const sname = studentNameInput.value.trim();
+    const display = document.getElementById('badgeStudentDisplay');
+    if (sid || sname) {
+      display.textContent = `${sid ? sid + ' ' : ''}${sname}`;
+    } else {
+      display.textContent = '학번 / 이름을 입력하세요';
+    }
+  }
+
+  studentIdInput.addEventListener('input', updateBadgeStudentText);
+  studentNameInput.addEventListener('input', updateBadgeStudentText);
+
+  function openCertModal() {
+    const now = new Date();
+    const timeStr = now.toLocaleString('ko-KR', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
+    document.getElementById('badgeTimestamp').textContent = `인증 시각: ${timeStr}`;
+    document.getElementById('badgeRecordSummary').textContent = `기록된 실험 데이터: ${state.logs.length}건`;
+    updateBadgeStudentText();
+    certBackdrop.style.display = 'flex';
+  }
+
+  document.getElementById('openCertBtn').addEventListener('click', openCertModal);
+  document.getElementById('closeCertBtn').addEventListener('click', () => {
+    certBackdrop.style.display = 'none';
+  });
+  certBackdrop.addEventListener('click', (e) => {
+    if (e.target === certBackdrop) certBackdrop.style.display = 'none';
+  });
+
+  // 물리량 재계산
+  function recalculate() {
+    if (state.mode === 'compound') {
+      if (state.topology === 'series') {
+        state.Req = state.R1 + state.R2;
+      } else {
+        state.Req = (state.R1 * state.R2) / (state.R1 + state.R2);
+      }
+    } else {
+      state.Req = state.R1;
+    }
+
+    let potentialCurrent = state.V / state.Req;
+
+    if (state.switchClosed && !state.fuseBlown && potentialCurrent > MAX_CURRENT) {
+      state.fuseBlown = true;
+      resetFuseBtn.style.display = 'block';
+      document.getElementById('fuseBanner').style.display = 'flex';
+      spawnSparks();
+    }
+
+    if (!state.switchClosed || state.fuseBlown) {
+      state.I = 0;
+      state.P = 0;
+    } else {
+      state.I = potentialCurrent;
+      state.P = state.V * state.I;
+    }
+
+    updateUI();
+    drawGraph();
+  }
+
+  function spawnSparks() {
+    state.sparks = [];
+    for (let i = 0; i < 28; i++) {
+      state.sparks.push({
+        x: 0.5, y: 0.18,
+        vx: (Math.random() - 0.5) * 0.015,
+        vy: (Math.random() - 0.5) * 0.015,
+        life: 1.0
+      });
+    }
+  }
+
+  function updateUI() {
+    document.getElementById('vDisplay').textContent = `${state.V.toFixed(1)} V`;
+    document.getElementById('r1Display').textContent = `${state.R1} Ω`;
+    document.getElementById('r2Display').textContent = `${state.R2} Ω`;
+
+    document.getElementById('totalCurrentVal').textContent = `${state.I.toFixed(2)} A`;
+    document.getElementById('eqResVal').textContent = `${state.Req.toFixed(1)} Ω`;
+    document.getElementById('powerVal').textContent = `${state.P.toFixed(2)} W`;
+
+    // 상태 배지
+    const statusEl = document.getElementById('circuitStatus');
+    if (state.fuseBlown) {
+      statusEl.textContent = '● 퓨즈 단선 (차단됨)';
+      statusEl.style.color = 'var(--res-color)';
+    } else if (!state.switchClosed) {
+      statusEl.textContent = '● 스위치 열림 (대기)';
+      statusEl.style.color = 'var(--muted)';
+    } else {
+      statusEl.textContent = '● 정상 통전 중';
+      statusEl.style.color = 'var(--ok-color)';
+    }
+
+    // 직병렬 분배 정보
+    const splitEl = document.getElementById('splitVal');
+    if (state.mode !== 'compound') {
+      splitEl.textContent = '단일 소자';
+    } else if (state.topology === 'series') {
+      const v1 = state.I * state.R1;
+      const v2 = state.I * state.R2;
+      splitEl.textContent = `V₁:${v1.toFixed(1)}V / V₂:${v2.toFixed(1)}V`;
+    } else {
+      const i1 = (state.switchClosed && !state.fuseBlown) ? state.V / state.R1 : 0;
+      const i2 = (state.switchClosed && !state.fuseBlown) ? state.V / state.R2 : 0;
+      splitEl.textContent = `I₁:${i1.toFixed(2)}A / I₂:${i2.toFixed(2)}A`;
+    }
+
+    // PhET 스타일 동적 글자 크기
+    const vSize = Math.min(58, Math.max(18, 16 + state.V * 1.3));
+    const rSize = Math.min(58, Math.max(18, 16 + state.Req * 0.35));
+    const iSize = Math.min(62, Math.max(16, 16 + state.I * 85));
+
+    document.getElementById('symV').style.fontSize = `${vSize}px`;
+    document.getElementById('symR').style.fontSize = `${rSize}px`;
+    document.getElementById('symI').style.fontSize = `${iSize}px`;
+
+    // 미션 체크 및 진행률 표시
+    if (state.mode === 'mission') {
+      const m = missions[state.missionIdx];
+      const fb = document.getElementById('missionFeedback');
+      const passed = m.check(state);
+
+      if (passed) {
+        state.completedMissions[state.missionIdx] = true;
+      }
+
+      // 1~3번 배지 상태 업데이트
+      state.completedMissions.forEach((done, idx) => {
+        const dot = document.getElementById(`mBadge${idx}`);
+        dot.classList.toggle('done', done);
+        dot.textContent = done ? `${idx + 1}번✓` : `${idx + 1}번`;
+      });
+
+      const allCleared = state.completedMissions.every(Boolean);
+      const openCertBtn = document.getElementById('openCertBtn');
+      openCertBtn.style.display = allCleared ? 'inline-block' : 'none';
+
+      if (allCleared) {
+        fb.textContent = '🎉 모든 미션(1~3번) 완료! [인증 배지 발급] 버튼을 눌러 제출용 카드를 확인하세요.';
+        fb.style.color = 'var(--ok-color)';
+        if (!state.certAutoShown) {
+          state.certAutoShown = true;
+          setTimeout(openCertModal, 450);
+        }
+      } else if (passed) {
+        fb.textContent = `✅ ${state.missionIdx + 1}번 미션 성공! '다음 문제'를 눌러 나머지 미션을 완료하세요.`;
+        fb.style.color = 'var(--ok-color)';
+      } else if (state.fuseBlown) {
+        fb.textContent = '❌ 퓨즈가 끊어졌습니다. 퓨즈를 교체하고 저항을 높여보세요.';
+        fb.style.color = 'var(--res-color)';
+      } else {
+        fb.textContent = '진행 중... 슬라이더를 조절해 목표값에 맞춰보세요.';
+        fb.style.color = 'var(--volt-color)';
+      }
+    }
+  }
+
+  // V-I 그래프 그리기
+  function drawGraph() {
+    const w = graphCanvas.width;
+    const h = graphCanvas.height;
+    gtx.clearRect(0, 0, w, h);
+
+    const pad = 34;
+    const gw = w - pad * 1.5;
+    const gh = h - pad * 1.5;
+
+    gtx.strokeStyle = '#475569';
+    gtx.lineWidth = 1.5;
+    gtx.beginPath();
+    gtx.moveTo(pad, 14);
+    gtx.lineTo(pad, h - pad);
+    gtx.lineTo(w - 14, h - pad);
+    gtx.stroke();
+
+    gtx.fillStyle = '#94a3b8';
+    gtx.font = '11px sans-serif';
+    gtx.fillText('전류 I (A)', 6, 14);
+    gtx.fillText('전압 V (V)', w - 58, h - 10);
+
+    const maxI = 0.6;
+    const maxV = 30;
+    const fuseY = (h - pad) - (MAX_CURRENT / maxI) * gh;
+    gtx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
+    gtx.setLineDash([4, 4]);
+    gtx.beginPath();
+    gtx.moveTo(pad, fuseY);
+    gtx.lineTo(w - 14, fuseY);
+    gtx.stroke();
+    gtx.setLineDash([]);
+    gtx.fillStyle = '#f43f5e';
+    gtx.fillText('퓨즈 한계 (0.5A)', pad + 6, fuseY - 4);
+
+    gtx.strokeStyle = '#38bdf8';
+    gtx.lineWidth = 2.5;
+    gtx.beginPath();
+    for (let v = 0; v <= maxV; v += 1) {
+      const i = v / state.Req;
+      const px = pad + (v / maxV) * gw;
+      const py = (h - pad) - Math.min(1, i / maxI) * gh;
+      if (v === 0) gtx.moveTo(px, py);
+      else gtx.lineTo(px, py);
+    }
+    gtx.stroke();
+
+    const curX = pad + (state.V / maxV) * gw;
+    const curY = (h - pad) - Math.min(1, state.I / maxI) * gh;
+
+    gtx.fillStyle = '#22d3ee';
+    gtx.beginPath();
+    gtx.arc(curX, curY, 6, 0, Math.PI * 2);
+    gtx.fill();
+    gtx.strokeStyle = '#0f172a';
+    gtx.lineWidth = 2;
+    gtx.stroke();
+  }
+
+  // 회로 애니메이션 루프
+  function animateCircuit() {
+    const rect = circuitCanvas.parentElement.getBoundingClientRect();
+    if (circuitCanvas.width !== rect.width || circuitCanvas.height !== rect.height) {
+      circuitCanvas.width = rect.width;
+      circuitCanvas.height = rect.height;
+    }
+
+    const w = circuitCanvas.width;
+    const h = circuitCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const left = w * 0.18;
+    const right = w * 0.82;
+    const top = h * 0.22;
+    const bottom = h * 0.78;
+    const midY = (top + bottom) / 2;
+
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.beginPath();
+    ctx.moveTo(left, midY - 40);
+    ctx.lineTo(left, top);
+    ctx.lineTo(left + 60, top);
+    ctx.moveTo(left + 130, top);
+    ctx.lineTo(w * 0.5 - 25, top);
+    ctx.moveTo(w * 0.5 + 25, top);
+    ctx.lineTo(right, top);
+
+    if (state.mode === 'compound' && state.topology === 'parallel') {
+      const rLeft = right - 45;
+      const rRight = right + 45;
+      ctx.moveTo(right, top);
+      ctx.lineTo(right, top + 30);
+      ctx.moveTo(rLeft, top + 30);
+      ctx.lineTo(rRight, top + 30);
+      ctx.moveTo(rLeft, top + 30);
+      ctx.lineTo(rLeft, bottom - 30);
+      ctx.moveTo(rRight, top + 30);
+      ctx.lineTo(rRight, bottom - 30);
+      ctx.moveTo(rLeft, bottom - 30);
+      ctx.lineTo(rRight, bottom - 30);
+      ctx.moveTo(right, bottom - 30);
+      ctx.lineTo(right, bottom);
+    } else {
+      ctx.lineTo(right, bottom);
+    }
+
+    ctx.lineTo(left, bottom);
+    ctx.lineTo(left, midY + 40);
+    ctx.stroke();
+
+    if (state.I > 0) {
+      state.electronOffset = (state.electronOffset + state.I * 6.5) % 40;
+      drawElectrons(left, right, top, bottom, midY);
+    }
+
+    drawBattery(left, midY, state.V);
+    drawSwitch(left + 60, top, left + 130, top, state.switchClosed);
+    drawFuse(w * 0.5, top, state.fuseBlown);
+
+    if (state.mode === 'compound') {
+      if (state.topology === 'series') {
+        drawResistor(right, top + (bottom - top) * 0.32, state.R1, 'R₁');
+        drawResistor(right, top + (bottom - top) * 0.68, state.R2, 'R₂');
+      } else {
+        drawResistor(right - 45, midY, state.R1, 'R₁');
+        drawResistor(right + 45, midY, state.R2, 'R₂');
+      }
+    } else {
+      drawResistor(right, midY, state.R1, 'R');
+    }
+
+    updateAndDrawSparks(w, h);
+    requestAnimationFrame(animateCircuit);
+  }
+
+  function drawElectrons(left, right, top, bottom, midY) {
+    ctx.fillStyle = '#22d3ee';
+    const step = 40;
+    const off = state.electronOffset;
+
+    for (let x = left + off; x < right; x += step) drawDot(x, top);
+    for (let y = top + off; y < bottom; y += step) {
+      if (state.mode === 'compound' && state.topology === 'parallel' && y > top + 30 && y < bottom - 30) {
+        drawDot(right - 45, y);
+        drawDot(right + 45, y);
+      } else {
+        drawDot(right, y);
+      }
+    }
+    for (let x = right - off; x > left; x -= step) drawDot(x, bottom);
+    for (let y = bottom - off; y > top; y -= step) {
+      if (Math.abs(y - midY) > 42) drawDot(left, y);
+    }
+  }
+
+  function drawDot(x, y) {
+    ctx.beginPath();
+    ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawBattery(x, midY, V) {
+    const cells = Math.min(5, Math.max(1, Math.ceil(V / 6)));
+    const totalH = 76;
+    const spacing = totalH / cells;
+
+    for (let i = 0; i < cells; i++) {
+      const cy = (midY - totalH / 2) + i * spacing + spacing * 0.3;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - 24, cy);
+      ctx.lineTo(x + 24, cy);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - 12, cy + spacing * 0.45);
+      ctx.lineTo(x + 12, cy + spacing * 0.45);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText(`+${V.toFixed(1)}V`, x - 68, midY + 5);
+  }
+
+  function drawSwitch(x1, y1, x2, y2, closed) {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath(); ctx.arc(x1, y1, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x2, y2, 5, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = closed ? '#10b981' : '#f43f5e';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    if (closed) ctx.lineTo(x2, y2);
+    else ctx.lineTo(x2 - 8, y2 - 26);
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('스위치', x1 + 15, y1 - 28);
+  }
+
+  function drawFuse(cx, cy, blown) {
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx - 25, cy - 12, 50, 24);
+
+    ctx.strokeStyle = blown ? '#f43f5e' : '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    if (!blown) {
+      ctx.moveTo(cx - 25, cy);
+      ctx.bezierCurveTo(cx - 10, cy - 8, cx + 10, cy + 8, cx + 25, cy);
+    } else {
+      ctx.moveTo(cx - 25, cy);
+      ctx.lineTo(cx - 6, cy - 5);
+      ctx.moveTo(cx + 6, cy + 5);
+      ctx.lineTo(cx + 25, cy);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('퓨즈(0.5A)', cx - 26, cy - 18);
+  }
+
+  function drawResistor(cx, cy, R, label) {
+    const bw = 36;
+    const bh = 74;
+
+    const heat = Math.min(1, state.P / 12);
+    if (heat > 0.05) {
+      ctx.save();
+      ctx.shadowColor = `rgba(244, 63, 94, ${heat})`;
+      ctx.shadowBlur = 15 + heat * 25;
+      ctx.fillStyle = `rgba(244, 63, 94, ${heat * 0.45})`;
+      ctx.fillRect(cx - bw / 2, cy - bh / 2, bw, bh);
+      ctx.restore();
+    }
+
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 3;
+    ctx.fillRect(cx - bw / 2, cy - bh / 2, bw, bh);
+    ctx.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
+
+    const dots = Math.min(24, Math.max(3, Math.floor(R / 4)));
+    ctx.fillStyle = '#fda4af';
+    for (let i = 0; i < dots; i++) {
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const dx = (cx - 10) + col * 10;
+      const dy = (cy - bh / 2 + 10) + row * 8;
+      if (dy < cy + bh / 2 - 6) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = '#f1f5f9';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(`${label}: ${R}Ω`, cx + 24, cy + 4);
+  }
+
+  function updateAndDrawSparks(w, h) {
+    for (let i = state.sparks.length - 1; i >= 0; i--) {
+      const s = state.sparks[i];
+      s.x += s.vx;
+      s.y += s.vy;
+      s.life -= 0.025;
+      if (s.life <= 0) {
+        state.sparks.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = `rgba(251, 191, 36, ${s.life})`;
+      ctx.beginPath();
+      ctx.arc(s.x * w, s.y * h, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 초기 실행
+  recalculate();
+  requestAnimationFrame(animateCircuit);
+</script>
+</body>
+</html>
