@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>옴의 법칙 (V = IR) 인터랙티브 시뮬레이션</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Tone.js (효과음 합성용 - 외부 오디오 URL 미사용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            user-select: none;
+        }
+        /* 커스텀 슬라이더 스타일 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 8px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 3px solid currentColor;
+            margin-top: -6px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .slider-voltage::-webkit-slider-runnable-track { background: linear-gradient(90deg, #fca5a5, #ef4444); }
+        .slider-voltage { color: #ef4444; }
+        
+        .slider-resistor::-webkit-slider-runnable-track { background: linear-gradient(90deg, #93c5fd, #3b82f6); }
+        .slider-resistor { color: #3b82f6; }
+
+        .slider-resistor2::-webkit-slider-runnable-track { background: linear-gradient(90deg, #c4b5fd, #8b5cf6); }
+        .slider-resistor2 { color: #8b5cf6; }
+
+        /* 캔버스 부드러운 반응형 유지 */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col transition-colors duration-300" id="appBody">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900/90 border-b border-slate-800 px-4 py-3 sticky top-0 z-30 backdrop-blur-md">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- 타이틀 & 로고 -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/20 text-slate-950 font-black text-xl">
+                    Ω
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-2">
+                        옴의 법칙 인터랙티브 시뮬레이션
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">V = I × R</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">전압·전류·저항의 비례 및 반비례 관계를 실시간 회로와 그래프로 탐구하세요</p>
+                </div>
+            </div>
+
+            <!-- 중앙 모드 전환 탭 -->
+            <nav class="flex bg-slate-800/80 p-1 rounded-xl border border-slate-700/70">
+                <button onclick="setAppMode('basic')" id="tab-basic" class="mode-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow">
+                    기본 실험
+                </button>
+                <button onclick="setAppMode('series_parallel')" id="tab-series_parallel" class="mode-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white">
+                    직렬·병렬 비교
+                </button>
+                <button onclick="setAppMode('quiz')" id="tab-quiz" class="mode-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white flex items-center gap-1.5">
+                    <span>미션 퀴즈</span>
+                    <span id="quizBadge" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                </button>
+            </nav>
+
+            <!-- 우측 컨트롤 버튼 (전원 스위치, 사운드, 테마, 초기화) -->
+            <div class="flex items-center gap-2">
+                <button onclick="togglePower()" id="btnPower" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition-all">
+                    <span id="powerIndicator" class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+                    <span id="powerText">스위치 ON</span>
+                </button>
+                <button onclick="toggleSound()" id="btnSound" title="효과음 켜기/끄기" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition-all">
+                    🔊
+                </button>
+                <button onclick="toggleTheme()" id="btnTheme" title="라이트/다크 테마 전환" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition-all">
+                    ☀️
+                </button>
+                <button onclick="resetSimulation()" title="초기화" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-semibold text-slate-300 transition-all">
+                    ↺ 초기화
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 3단 분할 컨텐츠 -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        
+        <!-- 1. 좌측 패널: 제어 및 프리셋 (3 cols) -->
+        <section class="lg:col-span-3 flex flex-col gap-4">
+            
+            <!-- 미션 퀴즈 카드 (미션 모드일 때만 표시) -->
+            <div id="quizPanel" class="hidden bg-gradient-to-br from-indigo-900/80 to-purple-900/80 border border-indigo-500/40 rounded-2xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-500/30 text-indigo-200">🎯 실전 미션</span>
+                    <span class="text-xs font-bold text-amber-300">완료: <span id="quizScore">0</span>문제</span>
+                </div>
+                <p id="quizQuestion" class="text-sm sm:text-base font-bold text-white leading-snug mb-3">
+                    회로의 전류를 정확히 20.0 mA로 맞추세요!
+                </p>
+                <div id="quizFeedback" class="text-xs p-2.5 rounded-xl bg-slate-950/50 text-slate-300 mb-3 border border-white/10">
+                    힌트: 전압(V)과 저항(R) 슬라이더를 조절해 목표값에 도달하세요.
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="checkQuizAnswer()" class="flex-1 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm transition-all shadow">
+                        정답 확인
+                    </button>
+                    <button onclick="generateNewQuiz()" class="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm transition-all">
+                        다음 문제
+                    </button>
+                </div>
+            </div>
+
+            <!-- 직렬/병렬 연결 선택 패널 (직렬·병렬 모드일 때만 표시) -->
+            <div id="topologyPanel" class="hidden panel-card bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <h2 class="text-sm font-bold text-slate-300 mb-2.5 flex items-center justify-between">
+                    <span>🔗 회로 연결 방식</span>
+                    <span class="text-xs text-indigo-400 font-semibold" id="eqFormulaText">R_합성 = R1 + R2</span>
+                </h2>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="setTopology('series')" id="btnSeries" class="py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition-all bg-indigo-600 border-indigo-500 text-white">
+                        직렬 연결 (Series)
+                    </button>
+                    <button onclick="setTopology('parallel')" id="btnParallel" class="py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition-all bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700">
+                        병렬 연결 (Parallel)
+                    </button>
+                </div>
+                <div class="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
+                    <span class="text-slate-400">전체 합성 저항 (R_eq):</span>
+                    <span id="eqResistanceDisplay" class="font-mono font-extrabold text-sm text-cyan-400">600 Ω</span>
+                </div>
+            </div>
+
+            <!-- 전압(V) 제어 카드 -->
+            <div class="panel-card bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-center justify-between mb-2">
+                    <label for="voltageSlider" class="text-sm font-bold flex items-center gap-2 text-rose-400">
+                        <span class="w-6 h-6 rounded-lg bg-rose-500/20 flex items-center justify-center font-black">V</span>
+                        전압 (Voltage)
+                    </label>
+                    <div class="flex items-baseline gap-1 bg-rose-500/10 border border-rose-500/30 px-2.5 py-1 rounded-lg">
+                        <span id="voltageValue" class="font-mono text-lg font-extrabold text-rose-400">9.0</span>
+                        <span class="text-xs font-bold text-rose-300">V</span>
+                    </div>
+                </div>
+                
+                <input type="range" id="voltageSlider" min="0.5" max="24.0" step="0.5" value="9.0" class="w-full slider-voltage my-2" oninput="updateSimulation()">
+                
+                <div class="flex justify-between text-[11px] text-slate-500 font-mono mb-3">
+                    <span>0.5V</span>
+                    <span>12.0V</span>
+                    <span>24.0V</span>
+                </div>
+
+                <div class="text-xs text-slate-400 font-semibold mb-1.5">전원 프리셋</div>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button onclick="setVoltagePreset(1.5)" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 border border-slate-700 text-xs font-medium transition-all">건전지 1.5V</button>
+                    <button onclick="setVoltagePreset(3.0)" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 border border-slate-700 text-xs font-medium transition-all">직렬 3V</button>
+                    <button onclick="setVoltagePreset(5.0)" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 border border-slate-700 text-xs font-medium transition-all">USB 5V</button>
+                    <button onclick="setVoltagePreset(9.0)" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 border border-slate-700 text-xs font-medium transition-all">사각 9V</button>
+                    <button onclick="setVoltagePreset(12.0)" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 border border-slate-700 text-xs font-medium transition-all">차량 12V</button>
+                    <button onclick="setVoltagePreset(24.0)" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 border border-slate-700 text-xs font-medium transition-all">고전압 24V</button>
+                </div>
+            </div>
+
+            <!-- 저항 1 (R / R1) 제어 카드 -->
+            <div class="panel-card bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-center justify-between mb-2">
+                    <label for="resistorSlider" class="text-sm font-bold flex items-center gap-2 text-blue-400">
+                        <span class="w-6 h-6 rounded-lg bg-blue-500/20 flex items-center justify-center font-black">R</span>
+                        <span id="r1Label">저항 (Resistance)</span>
+                    </label>
+                    <div class="flex items-baseline gap-1 bg-blue-500/10 border border-blue-500/30 px-2.5 py-1 rounded-lg">
+                        <span id="resistorValue" class="font-mono text-lg font-extrabold text-blue-400">300</span>
+                        <span class="text-xs font-bold text-blue-300">Ω</span>
+                    </div>
+                </div>
+                
+                <input type="range" id="resistorSlider" min="10" max="1000" step="10" value="300" class="w-full slider-resistor my-2" oninput="updateSimulation()">
+                
+                <div class="flex justify-between text-[11px] text-slate-500 font-mono mb-3">
+                    <span>10Ω (과전류 주의)</span>
+                    <span>500Ω</span>
+                    <span>1000Ω</span>
+                </div>
+
+                <div class="text-xs text-slate-400 font-semibold mb-1.5">저항 프리셋</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="setResistorPreset(20)" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-amber-500/20 hover:text-amber-300 border border-slate-700 text-xs font-medium transition-all">초저저항 20Ω ⚡</button>
+                    <button onclick="setResistorPreset(220)" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-blue-500/20 hover:text-blue-300 border border-slate-700 text-xs font-medium transition-all">LED 보호 220Ω</button>
+                    <button onclick="setResistorPreset(500)" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-blue-500/20 hover:text-blue-300 border border-slate-700 text-xs font-medium transition-all">표준 저항 500Ω</button>
+                    <button onclick="setResistorPreset(1000)" class="preset-btn py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-blue-500/20 hover:text-blue-300 border border-slate-700 text-xs font-medium transition-all">고저항 1000Ω</button>
+                </div>
+            </div>
+
+            <!-- 저항 2 (R2) 제어 카드 (직렬·병렬 모드일 때만 표시) -->
+            <div id="resistor2Panel" class="hidden panel-card bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-center justify-between mb-2">
+                    <label for="resistor2Slider" class="text-sm font-bold flex items-center gap-2 text-purple-400">
+                        <span class="w-6 h-6 rounded-lg bg-purple-500/20 flex items-center justify-center font-black">R2</span>
+                        <span>보조 저항 (R2)</span>
+                    </label>
+                    <div class="flex items-baseline gap-1 bg-purple-500/10 border border-purple-500/30 px-2.5 py-1 rounded-lg">
+                        <span id="resistor2Value" class="font-mono text-lg font-extrabold text-purple-400">300</span>
+                        <span class="text-xs font-bold text-purple-300">Ω</span>
+                    </div>
+                </div>
+                <input type="range" id="resistor2Slider" min="10" max="1000" step="10" value="300" class="w-full slider-resistor2 my-2" oninput="updateSimulation()">
+                <div class="flex justify-between text-[11px] text-slate-500 font-mono">
+                    <span>10Ω</span>
+                    <span>500Ω</span>
+                    <span>1000Ω</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 중앙 패널: 인터랙티브 회로 시뮬레이션 캔버스 (6 cols) -->
+        <section class="lg:col-span-6 flex flex-col gap-3">
+            <div class="panel-card bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl flex-1 flex flex-col relative overflow-hidden min-h-[420px] sm:min-h-[520px]">
+                
+                <!-- 캔버스 상단 툴바 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2 z-10">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+                            ⚡ 실시간 회로 시뮬레이터
+                        </span>
+                        <span class="text-[11px] text-slate-400 hidden sm:inline">회로 내 스위치를 직접 클릭해 개폐할 수 있습니다</span>
+                    </div>
+
+                    <!-- 전류 방향 vs 전자 이동 방향 토글 -->
+                    <div class="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700 text-xs">
+                        <button onclick="setFlowType('conventional')" id="btnFlowConv" class="px-2.5 py-1 rounded-lg font-bold transition-all bg-amber-500 text-slate-950">
+                            전류 (+ → -)
+                        </button>
+                        <button onclick="setFlowType('electron')" id="btnFlowElec" class="px-2.5 py-1 rounded-lg font-bold transition-all text-slate-300 hover:text-white">
+                            전자 (- → +)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 퓨즈 단선 경고 배너 (과전류 발생 시 표시) -->
+                <div id="fuseAlertBanner" class="hidden absolute inset-x-4 top-14 z-20 bg-red-950/95 border-2 border-red-500 rounded-2xl p-4 shadow-2xl backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3 animate-bounce">
+                    <div class="flex items-center gap-3">
+                        <div class="text-3xl">💥</div>
+                        <div>
+                            <h3 class="font-extrabold text-red-400 text-sm sm:text-base">과전류 경고! 안전 퓨즈(500mA 한계)가 단선되었습니다!</h3>
+                            <p class="text-xs text-red-200">전압을 낮추거나 저항을 높인 뒤 퓨즈를 교체하세요.</p>
+                        </div>
+                    </div>
+                    <button onclick="repairFuse()" class="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-400 text-white font-extrabold text-xs sm:text-sm whitespace-nowrap shadow-lg transition-all">
+                        🔧 퓨즈 교체 및 복구
+                    </button>
+                </div>
+
+                <!-- 메인 회로 캔버스 컨테이너 -->
+                <div id="circuitContainer" class="relative flex-1 w-full rounded-xl bg-slate-950/80 border border-slate-800/80 overflow-hidden cursor-pointer">
+                    <canvas id="circuitCanvas"></canvas>
+                </div>
+
+                <!-- 하단 범례 및 상태 바 -->
+                <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
+                    <div class="flex items-center gap-4">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block shadow shadow-amber-400"></span>
+                            전하 흐름 속도 = 전류 세기(I)
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+                            저항 발열 = 소비전력(P)
+                        </span>
+                    </div>
+                    <div class="font-mono text-[11px] text-slate-400">
+                        퓨즈 정격 한계: <span class="text-amber-400 font-bold">500 mA (0.50 A)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 우측 패널: 동적 수식 및 V-I 실시간 그래프 (3 cols) -->
+        <section class="lg:col-span-3 flex flex-col gap-4">
+            
+            <!-- PhET 스타일 동적 수식 시각화 카드 -->
+            <div class="panel-card bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-sm font-bold text-slate-300">📐 동적 옴의 법칙 수식</h2>
+                    <span class="text-[11px] text-slate-400">크기 = 물리량 비율</span>
+                </div>
+
+                <!-- 크기가 동적으로 변하는 V = I × R 디스플레이 -->
+                <div class="h-32 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-center gap-3 sm:gap-4 px-2 overflow-hidden">
+                    <div class="flex flex-col items-center">
+                        <span id="dynV" class="font-black text-rose-400 leading-none transition-all duration-150" style="font-size: 42px;">V</span>
+                        <span class="text-[10px] text-slate-500 mt-1">전압</span>
+                    </div>
+                    <span class="text-2xl font-bold text-slate-500">=</span>
+                    <div class="flex flex-col items-center">
+                        <span id="dynI" class="font-black text-amber-400 leading-none transition-all duration-150" style="font-size: 36px;">I</span>
+                        <span class="text-[10px] text-slate-500 mt-1">전류</span>
+                    </div>
+                    <span class="text-xl font-bold text-slate-500">×</span>
+                    <div class="flex flex-col items-center">
+                        <span id="dynR" class="font-black text-blue-400 leading-none transition-all duration-150" style="font-size: 38px;">R</span>
+                        <span class="text-[10px] text-slate-500 mt-1">저항</span>
+                    </div>
+                </div>
+
+                <!-- 실시간 계측기 수치 그리드 -->
+                <div class="grid grid-cols-2 gap-2 mt-3">
+                    <div class="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60">
+                        <div class="text-[11px] text-slate-400">전류 (I = V / R)</div>
+                        <div class="font-mono text-base sm:text-lg font-extrabold text-amber-400 mt-0.5">
+                            <span id="currentMaDisplay">30.0</span> <span class="text-xs font-semibold">mA</span>
+                        </div>
+                        <div class="font-mono text-[11px] text-slate-400">
+                            (<span id="currentADisplay">0.030</span> A)
+                        </div>
+                    </div>
+
+                    <div class="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60">
+                        <div class="text-[11px] text-slate-400">소비 전력 (P = V × I)</div>
+                        <div class="font-mono text-base sm:text-lg font-extrabold text-emerald-400 mt-0.5">
+                            <span id="powerMwDisplay">270.0</span> <span class="text-xs font-semibold">mW</span>
+                        </div>
+                        <div class="font-mono text-[11px] text-slate-400">
+                            (<span id="powerWDisplay">0.270</span> W)
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 직렬/병렬 분배 상세 수치 (직렬·병렬 모드일 때 표시) -->
+                <div id="branchDetails" class="hidden mt-2.5 p-2.5 rounded-xl bg-indigo-950/40 border border-indigo-500/30 text-xs space-y-1">
+                    <div class="font-bold text-indigo-300 mb-1">📊 소자별 전압·전류 분배</div>
+                    <div class="flex justify-between font-mono">
+                        <span class="text-blue-300">R1 (<span id="detailR1Ohm">300</span>Ω):</span>
+                        <span><span id="detailV1">4.50</span>V / <span id="detailI1">15.0</span>mA</span>
+                    </div>
+                    <div class="flex justify-between font-mono">
+                        <span class="text-purple-300">R2 (<span id="detailR2Ohm">300</span>Ω):</span>
+                        <span><span id="detailV2">4.50</span>V / <span id="detailI2">15.0</span>mA</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 실시간 V-I 특성 곡선 그래프 카드 -->
+            <div class="panel-card bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex-1 flex flex-col min-h-[250px]">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-sm font-bold text-slate-300">📈 실시간 V-I 특성 그래프</h2>
+                    <span class="text-[11px] font-mono text-cyan-400">기울기 = 1/R</span>
+                </div>
+                <div class="relative flex-1 w-full rounded-xl bg-slate-950/90 border border-slate-800 overflow-hidden min-h-[190px]">
+                    <canvas id="graphCanvas"></canvas>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2 leading-relaxed">
+                    • <strong class="text-slate-200">저항(R) 고정 시:</strong> 전압과 전류는 정비례 직선을 그립니다.<br>
+                    • <strong class="text-slate-200">저항(R) 증가 시:</strong> 직선의 기울기(1/R)가 완만해집니다.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <!-- 하단 안내 토스트 메시지 박스 -->
+    <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+        <div id="toastContent" class="px-4 py-2.5 rounded-xl bg-slate-800/95 text-white text-xs sm:text-sm font-bold border border-slate-600 shadow-2xl backdrop-blur-md">
+            메시지
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 시뮬레이션 상태(State) 관리
+        // ==========================================
+        const state = {
+            mode: 'basic',          // 'basic' | 'series_parallel' | 'quiz'
+            topology: 'series',     // 'series' | 'parallel'
+            voltage: 9.0,           // V (0.5 ~ 24.0)
+            r1: 300,                // Ohm (10 ~ 1000)
+            r2: 300,                // Ohm (10 ~ 1000)
+            switchClosed: true,     // 회로 스위치 개폐 여부
+            fuseBlown: false,       // 퓨즈 단선 여부
+            flowType: 'conventional', // 'conventional' (+ -> -) | 'electron' (- -> +)
+            isDark: true,           // 다크/라이트 테마
+            soundEnabled: true,     // 효과음 활성화
+            
+            // 계산된 물리량
+            rEq: 300,
+            currentA: 0.03,
+            currentMa: 30.0,
+            powerW: 0.27,
+            powerMw: 270.0,
+            v1: 9.0, v2: 0,
+            i1Ma: 30.0, i2Ma: 0,
+
+            // 애니메이션 변수
+            particleOffset: 0,
+            sparks: [],
+            switchRect: { x: 0, y: 0, w: 0, h: 0 }, // 캔버스 내 스위치 클릭 영역
+
+            // 퀴즈 상태
+            quizScore: 0,
+            currentQuiz: null
+        };
+
+        const FUSE_LIMIT_A = 0.50; // 500mA 초과 시 퓨즈 단선
+
+        // ==========================================
+        // 2. 오디오 합성기 (Tone.js)
+        // ==========================================
+        let synth = null;
+        function playSound(type) {
+            if (!state.soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synth.volume.value = -12;
+                }
+                if (type === 'switch') {
+                    synth.triggerAttackRelease(state.switchClosed ? "C5" : "G4", "32n");
+                } else if (type === 'fuse') {
+                    // 퓨즈 끊어지는 경고음
+                    synth.triggerAttackRelease(["C3", "F#3", "C4"], "8n");
+                } else if (type === 'repair') {
+                    synth.triggerAttackRelease(["E4", "G4", "C5"], "16n");
+                } else if (type === 'success') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "8n");
+                }
+            } catch (e) {
+                // 오디오 컨텍스트 제한 예외 무시
+            }
+        }
+
+        // 토스트 알림 표시
+        let toastTimer = null;
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            const content = document.getElementById('toastContent');
+            content.textContent = msg;
+            box.classList.remove('opacity-0');
+            box.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.remove('opacity-100');
+                box.classList.add('opacity-0');
+            }, 2400);
+        }
+
+        // ==========================================
+        // 3. 물리 연산 및 UI 업데이트
+        // ==========================================
+        function updateSimulation() {
+            state.voltage = parseFloat(document.getElementById('voltageSlider').value);
+            state.r1 = parseFloat(document.getElementById('resistorSlider').value);
+            state.r2 = parseFloat(document.getElementById('resistor2Slider').value);
+
+            // 합성 저항 계산
+            if (state.mode === 'series_parallel') {
+                if (state.topology === 'series') {
+                    state.rEq = state.r1 + state.r2;
+                } else {
+                    state.rEq = (state.r1 * state.r2) / (state.r1 + state.r2);
+                }
+            } else {
+                state.rEq = state.r1;
+            }
+
+            // 이상적인 전류 계산 (스위치가 닫혀있고 퓨즈가 정상일 때)
+            const potentialCurrentA = state.voltage / state.rEq;
+
+            // 과전류 체크 (스위치가 닫혀있을 때 0.5A 초과 시 퓨즈 단선)
+            if (state.switchClosed && !state.fuseBlown && potentialCurrentA > FUSE_LIMIT_A) {
+                triggerFuseBlown();
+            }
+
+            // 실제 회로에 흐르는 전류 및 전력
+            if (!state.switchClosed || state.fuseBlown) {
+                state.currentA = 0;
+                state.currentMa = 0;
+                state.powerW = 0;
+                state.powerMw = 0;
+                state.v1 = 0; state.v2 = 0;
+                state.i1Ma = 0; state.i2Ma = 0;
+            } else {
+                state.currentA = potentialCurrentA;
+                state.currentMa = state.currentA * 1000;
+                state.powerW = state.voltage * state.currentA;
+                state.powerMw = state.powerW * 1000;
+
+                if (state.mode === 'series_parallel') {
+                    if (state.topology === 'series') {
+                        state.i1Ma = state.currentMa;
+                        state.i2Ma = state.currentMa;
+                        state.v1 = state.currentA * state.r1;
+                        state.v2 = state.currentA * state.r2;
+                    } else {
+                        state.v1 = state.voltage;
+                        state.v2 = state.voltage;
+                        state.i1Ma = (state.voltage / state.r1) * 1000;
+                        state.i2Ma = (state.voltage / state.r2) * 1000;
+                    }
+                } else {
+                    state.v1 = state.voltage;
+                    state.i1Ma = state.currentMa;
+                }
+            }
+
+            // UI 텍스트 업데이트
+            document.getElementById('voltageValue').textContent = state.voltage.toFixed(1);
+            document.getElementById('resistorValue').textContent = state.r1.toFixed(0);
+            document.getElementById('resistor2Value').textContent = state.r2.toFixed(0);
+            document.getElementById('eqResistanceDisplay').textContent = `${state.rEq.toFixed(1)} Ω`;
+
+            document.getElementById('currentMaDisplay').textContent = state.currentMa.toFixed(1);
+            document.getElementById('currentADisplay').textContent = state.currentA.toFixed(3);
+            document.getElementById('powerMwDisplay').textContent = state.powerMw.toFixed(1);
+            document.getElementById('powerWDisplay').textContent = state.powerW.toFixed(3);
+
+            // 직렬/병렬 분배 상세 업데이트
+            document.getElementById('detailR1Ohm').textContent = state.r1;
+            document.getElementById('detailR2Ohm').textContent = state.r2;
+            document.getElementById('detailV1').textContent = state.v1.toFixed(2);
+            document.getElementById('detailI1').textContent = state.i1Ma.toFixed(1);
+            document.getElementById('detailV2').textContent = state.v2.toFixed(2);
+            document.getElementById('detailI2').textContent = state.i2Ma.toFixed(1);
+
+            // PhET 스타일 동적 수식 글자 크기 조절
+            // V: 0.5V ~ 24V -> 24px ~ 58px
+            const vSize = 24 + ((state.voltage - 0.5) / 23.5) * 34;
+            // R: 10Ω ~ 1000Ω -> 24px ~ 58px
+            const rSize = 24 + ((Math.min(state.rEq, 1000) - 10) / 990) * 34;
+            // I: 0mA ~ 500mA -> 20px ~ 62px (로그/제곱근 스케일로 시인성 확보)
+            const iRatio = Math.min(state.currentMa / 500, 1);
+            const iSize = state.currentMa === 0 ? 20 : 24 + Math.sqrt(iRatio) * 38;
+
+            document.getElementById('dynV').style.fontSize = `${vSize}px`;
+            document.getElementById('dynR').style.fontSize = `${rSize}px`;
+            document.getElementById('dynI').style.fontSize = `${iSize}px`;
+
+            // 그래프 즉시 다시 그리기
+            drawGraph();
+        }
+
+        // 퓨즈 단선 트리거
+        function triggerFuseBlown() {
+            state.fuseBlown = true;
+            document.getElementById('fuseAlertBanner').classList.remove('hidden');
+            playSound('fuse');
+            // 스파크 파티클 생성
+            for (let i = 0; i < 35; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1.5 + Math.random() * 4.5;
+                state.sparks.push({
+                    x: 0, y: 0, // 캔버스 그릴 때 퓨즈 위치 기준 오프셋 적용
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1.5,
+                    life: 1.0,
+                    color: Math.random() > 0.4 ? '#fbbf24' : '#ef4444'
+                });
+            }
+        }
+
+        // 퓨즈 복구
+        function repairFuse() {
+            // 현재 설정이 여전히 500mA를 초과하면 저항을 안전값으로 자동 보정 안내
+            if (state.voltage / state.rEq > FUSE_LIMIT_A) {
+                const safeR = Math.ceil((state.voltage / 0.4) / 10) * 10;
+                document.getElementById('resistorSlider').value = Math.min(safeR, 1000);
+                showToast(`과전류 방지를 위해 저항을 ${Math.min(safeR, 1000)}Ω으로 자동 조정했습니다.`);
+            } else {
+                showToast('퓨즈가 정상적으로 교체되었습니다.');
+            }
+            state.fuseBlown = false;
+            state.sparks = [];
+            document.getElementById('fuseAlertBanner').classList.add('hidden');
+            playSound('repair');
+            updateSimulation();
+        }
+
+        // ==========================================
+        // 4. 모드 및 컨트롤 핸들러
+        // ==========================================
+        function setAppMode(mode) {
+            state.mode = mode;
+            
+            // 탭 버튼 스타일 갱신
+            document.querySelectorAll('.mode-tab').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+                btn.classList.add('text-slate-300');
+            });
+            const activeTab = document.getElementById(`tab-${mode}`);
+            activeTab.classList.add('bg-indigo-600', 'text-white', 'shadow');
+            activeTab.classList.remove('text-slate-300');
+
+            // 패널 가시성 전환
+            const quizPanel = document.getElementById('quizPanel');
+            const topologyPanel = document.getElementById('topologyPanel');
+            const resistor2Panel = document.getElementById('resistor2Panel');
+            const branchDetails = document.getElementById('branchDetails');
+            const r1Label = document.getElementById('r1Label');
+
+            quizPanel.classList.add('hidden');
+            topologyPanel.classList.add('hidden');
+            resistor2Panel.classList.add('hidden');
+            branchDetails.classList.add('hidden');
+            r1Label.textContent = '저항 (Resistance)';
+
+            if (mode === 'series_parallel') {
+                topologyPanel.classList.remove('hidden');
+                resistor2Panel.classList.remove('hidden');
+                branchDetails.classList.remove('hidden');
+                r1Label.textContent = '주 저항 (R1)';
+            } else if (mode === 'quiz') {
+                quizPanel.classList.remove('hidden');
+                if (!state.currentQuiz) generateNewQuiz();
+            }
+
+            updateSimulation();
+        }
+
+        function setTopology(topo) {
+            state.topology = topo;
+            const btnSeries = document.getElementById('btnSeries');
+            const btnParallel = document.getElementById('btnParallel');
+            const eqFormulaText = document.getElementById('eqFormulaText');
+
+            if (topo === 'series') {
+                btnSeries.className = 'py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition-all bg-indigo-600 border-indigo-500 text-white';
+                btnParallel.className = 'py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition-all bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700';
+                eqFormulaText.textContent = 'R_합성 = R1 + R2';
+            } else {
+                btnParallel.className = 'py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition-all bg-indigo-600 border-indigo-500 text-white';
+                btnSeries.className = 'py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition-all bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700';
+                eqFormulaText.textContent = '1/R_합성 = 1/R1 + 1/R2';
+            }
+            updateSimulation();
+        }
+
+        function setVoltagePreset(val) {
+            document.getElementById('voltageSlider').value = val;
+            updateSimulation();
+        }
+
+        function setResistorPreset(val) {
+            document.getElementById('resistorSlider').value = val;
+            updateSimulation();
+        }
+
+        function togglePower() {
+            state.switchClosed = !state.switchClosed;
+            const btn = document.getElementById('btnPower');
+            const text = document.getElementById('powerText');
+            const indicator = document.getElementById('powerIndicator');
+
+            if (state.switchClosed) {
+                btn.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition-all';
+                text.textContent = '스위치 ON';
+                indicator.className = 'w-2.5 h-2.5 rounded-full bg-white animate-ping';
+            } else {
+                btn.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 transition-all';
+                text.textContent = '스위치 OFF';
+                indicator.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+            }
+            playSound('switch');
+            updateSimulation();
+        }
+
+        function setFlowType(type) {
+            state.flowType = type;
+            const btnConv = document.getElementById('btnFlowConv');
+            const btnElec = document.getElementById('btnFlowElec');
+            if (type === 'conventional') {
+                btnConv.className = 'px-2.5 py-1 rounded-lg font-bold transition-all bg-amber-500 text-slate-950';
+                btnElec.className = 'px-2.5 py-1 rounded-lg font-bold transition-all text-slate-300 hover:text-white';
+            } else {
+                btnElec.className = 'px-2.5 py-1 rounded-lg font-bold transition-all bg-cyan-400 text-slate-950';
+                btnConv.className = 'px-2.5 py-1 rounded-lg font-bold transition-all text-slate-300 hover:text-white';
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            document.getElementById('btnSound').textContent = state.soundEnabled ? '🔊' : '🔇';
+            showToast(state.soundEnabled ? '효과음이 켜졌습니다.' : '효과음이 음소거되었습니다.');
+        }
+
+        function toggleTheme() {
+            state.isDark = !state.isDark;
+            const body = document.getElementById('appBody');
+            const btnTheme = document.getElementById('btnTheme');
+            const cards = document.querySelectorAll('.panel-card');
+
+            if (state.isDark) {
+                body.className = 'bg-slate-950 text-slate-100 min-h-screen flex flex-col transition-colors duration-300';
+                btnTheme.textContent = '☀️';
+                cards.forEach(c => {
+                    c.classList.remove('bg-white', 'border-slate-200', 'text-slate-900');
+                    c.classList.add('bg-slate-900', 'border-slate-800');
+                });
+            } else {
+                body.className = 'bg-slate-100 text-slate-900 min-h-screen flex flex-col transition-colors duration-300';
+                btnTheme.textContent = '🌙';
+                cards.forEach(c => {
+                    c.classList.remove('bg-slate-900', 'border-slate-800');
+                    c.classList.add('bg-white', 'border-slate-200');
+                });
+            }
+            drawGraph();
+        }
+
+        function resetSimulation() {
+            state.fuseBlown = false;
+            state.sparks = [];
+            document.getElementById('fuseAlertBanner').classList.add('hidden');
+            if (!state.switchClosed) togglePower();
+            document.getElementById('voltageSlider').value = 9.0;
+            document.getElementById('resistorSlider').value = 300;
+            document.getElementById('resistor2Slider').value = 300;
+            updateSimulation();
+            showToast('시뮬레이션이 초기 상태로 재설정되었습니다.');
+        }
+
+        // ==========================================
+        // 5. 미션 퀴즈 로직
+        // ==========================================
+        const quizPool = [
+            { text: "회로의 전류를 정확히 20.0 mA로 맞추세요!", check: () => Math.abs(state.currentMa - 20.0) <= 0.5, hint: "예: 전압 6.0V, 저항 300Ω (6 / 300 = 0.02A = 20mA)" },
+            { text: "회로의 전류를 정확히 50.0 mA로 맞추세요!", check: () => Math.abs(state.currentMa - 50.0) <= 1.0, hint: "예: 전압 5.0V, 저항 100Ω 또는 전압 10.0V, 저항 200Ω" },
+            { text: "저항이 400Ω일 때 전류가 30.0 mA가 되도록 전압을 조절하세요!", check: () => state.r1 === 400 && Math.abs(state.currentMa - 30.0) <= 0.5, hint: "V = I × R 공식을 이용해 0.03A × 400Ω을 계산해보세요." },
+            { text: "전압을 12.0V로 고정하고, 소비 전력이 360 mW가 되도록 저항을 맞추세요!", check: () => state.voltage === 12.0 && Math.abs(state.powerMw - 360) <= 10, hint: "P = V × I 이므로 전류가 30mA(0.03A)가 되어야 합니다." },
+            { text: "퓨즈가 끊어지지 않는 범위 내에서 전류를 100.0 mA로 맞추세요!", check: () => !state.fuseBlown && Math.abs(state.currentMa - 100.0) <= 2.0, hint: "예: 전압 10.0V, 저항 100Ω" }
+        ];
+
+        function generateNewQuiz() {
+            const idx = Math.floor(Math.random() * quizPool.length);
+            state.currentQuiz = quizPool[idx];
+            document.getElementById('quizQuestion').textContent = state.currentQuiz.text;
+            document.getElementById('quizFeedback').innerHTML = `<span class="text-indigo-300 font-semibold">💡 힌트:</span> ${state.currentQuiz.hint}`;
+        }
+
+        function checkQuizAnswer() {
+            if (!state.currentQuiz) return;
+            const feedback = document.getElementById('quizFeedback');
+            if (!state.switchClosed || state.fuseBlown) {
+                feedback.innerHTML = `<span class="text-rose-400 font-bold">⚠️ 회로가 차단되어 있습니다! 스위치를 켜고 퓨즈를 확인하세요.</span>`;
+                return;
+            }
+            if (state.currentQuiz.check()) {
+                state.quizScore++;
+                document.getElementById('quizScore').textContent = state.quizScore;
+                feedback.innerHTML = `<span class="text-emerald-400 font-extrabold">🎉 정답입니다! 완벽하게 옴의 법칙을 적용했습니다!</span>`;
+                playSound('success');
+            } else {
+                feedback.innerHTML = `<span class="text-amber-300 font-bold">❌ 아직 목표값과 다릅니다. 현재 전류: ${state.currentMa.toFixed(1)}mA, 전력: ${state.powerMw.toFixed(1)}mW</span>`;
+            }
+        }
+
+        // ==========================================
+        // 6. HTML5 Canvas 회로 렌더링 엔진
+        // ==========================================
+        const circuitCanvas = document.getElementById('circuitCanvas');
+        const ctx = circuitCanvas.getContext('2d');
+
+        // 캔버스 해상도(DPR) 대응
+        function resizeCanvases() {
+            const dpr = window.devicePixelRatio || 1;
+            
+            const cRect = circuitCanvas.parentElement.getBoundingClientRect();
+            circuitCanvas.width = cRect.width * dpr;
+            circuitCanvas.height = cRect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const graphCanvas = document.getElementById('graphCanvas');
+            const gRect = graphCanvas.parentElement.getBoundingClientRect();
+            graphCanvas.width = gRect.width * dpr;
+            graphCanvas.height = gRect.height * dpr;
+            graphCanvas.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+            
+            drawGraph();
+        }
+        window.addEventListener('resize', resizeCanvases);
+
+        // 캔버스 내 스위치 클릭 상호작용
+        circuitCanvas.addEventListener('click', (e) => {
+            const rect = circuitCanvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+            const sr = state.switchRect;
+            if (clickX >= sr.x - 20 && clickX <= sr.x + sr.w + 20 &&
+                clickY >= sr.y - 25 && clickY <= sr.y + sr.h + 25) {
+                togglePower();
+            }
+        });
+
+        // 메인 애니메이션 루프
+        let lastTime = 0;
+        function animateCircuit(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+
+            const w = circuitCanvas.clientWidth;
+            const h = circuitCanvas.clientHeight;
+            ctx.clearRect(0, 0, w, h);
+
+            // 배경 모눈 그리드 그리기
+            drawGrid(ctx, w, h);
+
+            // 회로 좌표 계산
+            const padX = Math.max(55, w * 0.14);
+            const padY = Math.max(55, h * 0.16);
+            const left = padX;
+            const right = w - padX;
+            const top = padY;
+            const bottom = h - padY;
+            const midX = (left + right) / 2;
+            const midY = (top + bottom) / 2;
+
+            // 1. 도선(Wire) 그리기
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = state.isDark ? '#475569' : '#94a3b8';
+
+            if (state.mode === 'series_parallel' && state.topology === 'parallel') {
+                // 병렬 회로 도선 구조
+                const branchTop = midY - 48;
+                const branchBottom = midY + 48;
+                const bLeft = right - 75;
+                const bRight = right + 25;
+
+                // 메인 루프 (좌측 배터리 -> 상단 스위치/퓨즈 -> 우측 분기점 -> 하단 복귀)
+                ctx.beginPath();
+                ctx.moveTo(left, top);
+                ctx.lineTo(bLeft - 30, top);
+                ctx.lineTo(bLeft - 30, midY);
+                ctx.moveTo(bLeft - 30, branchTop);
+                ctx.lineTo(bLeft - 30, branchBottom);
+                // 상단 가지 (R1)
+                ctx.moveTo(bLeft - 30, branchTop);
+                ctx.lineTo(bRight, branchTop);
+                ctx.lineTo(bRight, midY);
+                // 하단 가지 (R2)
+                ctx.moveTo(bLeft - 30, branchBottom);
+                ctx.lineTo(bRight, branchBottom);
+                ctx.lineTo(bRight, midY);
+                // 하단 복귀선
+                ctx.moveTo(bRight, midY);
+                ctx.lineTo(bRight, bottom);
+                ctx.lineTo(left, bottom);
+                ctx.lineTo(left, top);
+                ctx.stroke();
+
+                // 전하 입자 애니메이션 (병렬)
+                updateAndDrawParallelParticles(ctx, left, top, bottom, bLeft - 30, bRight, branchTop, branchBottom, midY, dt);
+
+                // 소자 렌더링
+                drawBattery(ctx, left, midY, state.voltage);
+                drawSwitch(ctx, left + (bLeft - 30 - left) * 0.35, top);
+                drawFuse(ctx, left + (bLeft - 30 - left) * 0.72, top);
+                drawResistor(ctx, (bLeft - 30 + bRight) / 2, branchTop, state.r1, 'R1', state.v1 * (state.i1Ma / 1000), '#3b82f6');
+                drawResistor(ctx, (bLeft - 30 + bRight) / 2, branchBottom, state.r2, 'R2', state.v2 * (state.i2Ma / 1000), '#8b5cf6');
+
+            } else {
+                // 단일 또는 직렬 회로 사각 루프
+                ctx.beginPath();
+                ctx.moveTo(left, top);
+                ctx.lineTo(right, top);
+                ctx.lineTo(right, bottom);
+                ctx.lineTo(left, bottom);
+                ctx.closePath();
+                ctx.stroke();
+
+                // 전하 입자 애니메이션 (단일 루프)
+                updateAndDrawLoopParticles(ctx, left, right, top, bottom, dt);
+
+                // 좌측: 배터리
+                drawBattery(ctx, left, midY, state.voltage);
+
+                // 상단: 스위치 & 퓨즈
+                drawSwitch(ctx, left + (right - left) * 0.36, top);
+                drawFuse(ctx, left + (right - left) * 0.72, top);
+
+                // 우측: 저항기 (단일 또는 R1 + R2 직렬)
+                if (state.mode === 'series_parallel' && state.topology === 'series') {
+                    drawResistorVertical(ctx, right, top + (bottom - top) * 0.3, state.r1, 'R1', state.v1 * state.currentA, '#3b82f6');
+                    drawResistorVertical(ctx, right, top + (bottom - top) * 0.72, state.r2, 'R2', state.v2 * state.currentA, '#8b5cf6');
+                } else {
+                    drawResistorVertical(ctx, right, midY, state.r1, 'R', state.powerW, '#3b82f6');
+                }
+            }
+
+            // 하단 중앙: 실시간 디지털 전류계(Ammeter) 표시
+            drawAmmeter(ctx, midX, bottom, state.currentMa);
+
+            requestAnimationFrame(animateCircuit);
+        }
+
+        // 배경 그리드
+        function drawGrid(ctx, w, h) {
+            ctx.strokeStyle = state.isDark ? 'rgba(51, 65, 85, 0.25)' : 'rgba(203, 213, 225, 0.5)';
+            ctx.lineWidth = 1;
+            const step = 28;
+            for (let x = 0; x < w; x += step) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            for (let y = 0; y < h; y += step) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+        }
+
+        // 배터리 그리기 (전압에 비례한 직렬 셀 시각화 및 압력 화살표)
+        function drawBattery(ctx, x, y, voltage) {
+            const cellCount = Math.min(6, Math.max(1, Math.ceil(voltage / 4)));
+            const totalH = cellCount * 16 + 20;
+            
+            // 배경 클리어 박스
+            ctx.fillStyle = state.isDark ? '#090d16' : '#f8fafc';
+            ctx.fillRect(x - 32, y - totalH / 2 - 5, 64, totalH + 10);
+
+            let curY = y - totalH / 2 + 12;
+            for (let i = 0; i < cellCount; i++) {
+                // 긴 선 (+극)
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(x - 22, curY);
+                ctx.lineTo(x + 22, curY);
+                ctx.stroke();
+
+                // 짧은 굵은 선 (-극)
+                ctx.strokeStyle = state.isDark ? '#cbd5e1' : '#334155';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.moveTo(x - 11, curY + 7);
+                ctx.lineTo(x + 11, curY + 7);
+                ctx.stroke();
+
+                curY += 16;
+            }
+
+            // +, - 극성 표기
+            ctx.font = 'bold 13px Inter, sans-serif';
+            ctx.fillStyle = '#ef4444';
+            ctx.fillText('+', x - 34, y - totalH / 2 + 10);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('-', x - 33, y + totalH / 2);
+
+            // 전압 라벨 배지
+            ctx.fillStyle = '#ef4444';
+            ctx.font = 'bold 13px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${voltage.toFixed(1)}V`, x, y + totalH / 2 + 22);
+            ctx.textAlign = 'left';
+        }
+
+        // 스위치 그리기
+        function drawSwitch(ctx, x, y) {
+            const swWidth = 54;
+            state.switchRect = { x: x - swWidth / 2, y: y - 20, w: swWidth, h: 40 };
+
+            ctx.fillStyle = state.isDark ? '#090d16' : '#f8fafc';
+            ctx.fillRect(x - swWidth / 2, y - 24, swWidth, 34);
+
+            // 양쪽 접점 단자
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath(); ctx.arc(x - swWidth / 2, y, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(x + swWidth / 2, y, 5, 0, Math.PI * 2); ctx.fill();
+
+            // 스위치 레버
+            ctx.strokeStyle = state.switchClosed ? '#10b981' : '#f59e0b';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(x - swWidth / 2, y);
+            if (state.switchClosed) {
+                ctx.lineTo(x + swWidth / 2, y);
+            } else {
+                ctx.lineTo(x + swWidth / 2 - 8, y - 22);
+            }
+            ctx.stroke();
+
+            ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+            ctx.fillStyle = state.switchClosed ? '#10b981' : '#f59e0b';
+            ctx.textAlign = 'center';
+            ctx.fillText(state.switchClosed ? '스위치(닫힘)' : '스위치(열림)', x, y - 28);
+            ctx.textAlign = 'left';
+        }
+
+        // 퓨즈(안전장치) 그리기
+        function drawFuse(ctx, x, y) {
+            const fw = 48;
+            const fh = 20;
+            ctx.fillStyle = state.isDark ? '#0f172a' : '#e2e8f0';
+            ctx.fillRect(x - fw / 2, y - fh / 2, fw, fh);
+            ctx.strokeStyle = state.fuseBlown ? '#ef4444' : '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x - fw / 2, y - fh / 2, fw, fh);
+
+            if (!state.fuseBlown) {
+                // 정상 퓨즈 필라멘트 (물결선)
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(x - fw / 2, y);
+                ctx.quadraticCurveTo(x - fw / 4, y - 6, x, y);
+                ctx.quadraticCurveTo(x + fw / 4, y + 6, x + fw / 2, y);
+                ctx.stroke();
+            } else {
+                // 끊어진 퓨즈
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(x - fw / 2, y);
+                ctx.lineTo(x - 7, y - 5);
+                ctx.moveTo(x + 7, y + 5);
+                ctx.lineTo(x + fw / 2, y);
+                ctx.stroke();
+
+                // 스파크 파티클 업데이트 및 그리기
+                state.sparks.forEach(s => {
+                    s.x += s.vx;
+                    s.y += s.vy;
+                    s.vy += 0.15;
+                    s.life -= 0.025;
+                    if (s.life > 0) {
+                        ctx.globalAlpha = s.life;
+                        ctx.fillStyle = s.color;
+                        ctx.beginPath();
+                        ctx.arc(x + s.x, y + s.y, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.globalAlpha = 1.0;
+                    }
+                });
+            }
+
+            ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+            ctx.fillStyle = state.fuseBlown ? '#ef4444' : '#94a3b8';
+            ctx.textAlign = 'center';
+            ctx.fillText(state.fuseBlown ? '퓨즈 단선!' : '퓨즈(500mA)', x, y - 16);
+            ctx.textAlign = 'left';
+        }
+
+        // 수직 저항기 그리기 (발열 글로우 + 내부 원자 격자 밀도 시각화)
+        function drawResistorVertical(ctx, x, y, ohm, label, powerW, accentColor) {
+            const rw = 34;
+            const rh = 86;
+
+            // 소비 전력(P)에 비례한 붉은 발열 글로우 효과
+            const heatRatio = Math.min(powerW / 4.0, 1.0); // 4W 이상 최대 발열
+            if (heatRatio > 0.02) {
+                const grad = ctx.createRadialGradient(x, y, 5, x, y, 65);
+                grad.addColorStop(0, `rgba(239, 68, 68, ${heatRatio * 0.75})`);
+                grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(x, y, 65, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 저항기 몸체
+            ctx.fillStyle = state.isDark ? '#1e293b' : '#e2e8f0';
+            ctx.strokeStyle = heatRatio > 0.3 ? `rgb(239, ${Math.round(180 - heatRatio * 140)}, 68)` : accentColor;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(x - rw / 2, y - rh / 2, rw, rh, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            // 저항값(Ω)에 비례한 내부 장애물(원자 격자 점) 밀도 시각화
+            const dotCount = Math.floor(4 + (ohm / 1000) * 26);
+            ctx.fillStyle = heatRatio > 0.4 ? '#fca5a5' : '#94a3b8';
+            for (let i = 0; i < dotCount; i++) {
+                const col = i % 3;
+                const row = Math.floor(i / 3);
+                const dx = x - 8 + col * 8 + ((row % 2) * 2 - 1);
+                const dy = y - rh / 2 + 12 + (row / Math.ceil(dotCount / 3)) * (rh - 18);
+                ctx.beginPath();
+                ctx.arc(dx, dy, 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 텍스트 라벨
+            ctx.font = 'bold 12px Inter, sans-serif';
+            ctx.fillStyle = accentColor;
+            ctx.fillText(`${label}: ${ohm}Ω`, x + rw / 2 + 10, y + 4);
+        }
+
+        // 수평 저항기 그리기 (병렬 회로용)
+        function drawResistor(ctx, x, y, ohm, label, powerW, accentColor) {
+            const rw = 74;
+            const rh = 28;
+
+            const heatRatio = Math.min(powerW / 4.0, 1.0);
+            if (heatRatio > 0.02) {
+                const grad = ctx.createRadialGradient(x, y, 5, x, y, 50);
+                grad.addColorStop(0, `rgba(239, 68, 68, ${heatRatio * 0.75})`);
+                grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(x, y, 50, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.fillStyle = state.isDark ? '#1e293b' : '#e2e8f0';
+            ctx.strokeStyle = accentColor;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(x - rw / 2, y - rh / 2, rw, rh, 7);
+            ctx.fill();
+            ctx.stroke();
+
+            // 내부 격자 점
+            const dotCount = Math.floor(4 + (ohm / 1000) * 20);
+            ctx.fillStyle = '#94a3b8';
+            for (let i = 0; i < dotCount; i++) {
+                const row = i % 3;
+                const col = Math.floor(i / 3);
+                const dx = x - rw / 2 + 10 + (col / Math.ceil(dotCount / 3)) * (rw - 16);
+                const dy = y - 6 + row * 6;
+                ctx.beginPath();
+                ctx.arc(dx, dy, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.font = 'bold 11px Inter, sans-serif';
+            ctx.fillStyle = accentColor;
+            ctx.textAlign = 'center';
+            ctx.fillText(`${label} (${ohm}Ω)`, x, y - rh / 2 - 6);
+            ctx.textAlign = 'left';
+        }
+
+        // 하단 디지털 전류계(Ammeter)
+        function drawAmmeter(ctx, x, y, currentMa) {
+            const aw = 124;
+            const ah = 34;
+            ctx.fillStyle = state.isDark ? '#0f172a' : '#ffffff';
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(x - aw / 2, y - ah / 2, aw, ah, 17);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 13px Inter, monospace';
+            ctx.fillStyle = '#f59e0b';
+            ctx.textAlign = 'center';
+            ctx.fillText(`A: ${currentMa.toFixed(1)} mA`, x, y + 5);
+            ctx.textAlign = 'left';
+        }
+
+        // 단일 루프 전하 입자 애니메이션
+        function updateAndDrawLoopParticles(ctx, left, right, top, bottom, dt) {
+            const w = right - left;
+            const h = bottom - top;
+            const perimeter = 2 * (w + h);
+
+            // 전류(mA)에 비례한 속도 (시각적 최적화를 위해 제곱근 보정 혼합)
+            const speed = state.currentMa === 0 ? 0 : Math.min(450, 25 + state.currentMa * 0.85);
+            const dir = state.flowType === 'conventional' ? 1 : -1;
+            state.particleOffset = (state.particleOffset + speed * dt * dir + perimeter) % perimeter;
+
+            // 전류 세기에 따라 입자 간격 조절 (전류가 높을수록 더 촘촘하게)
+            const spacing = Math.max(24, 52 - (state.currentMa / 500) * 24);
+            const count = Math.floor(perimeter / spacing);
+
+            ctx.fillStyle = state.flowType === 'conventional' ? '#fbbf24' : '#22d3ee';
+            for (let i = 0; i < count; i++) {
+                const dist = (state.particleOffset + i * spacing) % perimeter;
+                const pos = getPointOnRect(dist, left, right, top, bottom, w, h);
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // 병렬 회로 전하 입자 애니메이션
+        function updateAndDrawParallelParticles(ctx, left, top, bottom, bLeft, bRight, branchTop, branchBottom, midY, dt) {
+            const speedMain = state.currentMa === 0 ? 0 : Math.min(450, 25 + state.currentMa * 0.85);
+            const dir = state.flowType === 'conventional' ? 1 : -1;
+            state.particleOffset = (state.particleOffset + speedMain * dt * dir + 1000) % 1000;
+
+            ctx.fillStyle = state.flowType === 'conventional' ? '#fbbf24' : '#22d3ee';
+
+            // 상단 및 하단 메인 간선 입자
+            const mainLen = bLeft - left;
+            const step = 36;
+            for (let d = (state.particleOffset % step); d < mainLen; d += step) {
+                ctx.beginPath(); ctx.arc(left + d, top, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(bRight - d, bottom, 4, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // R1 가지 입자 (I1에 비례한 속도)
+            const bWidth = bRight - bLeft;
+            const off1 = ((state.particleOffset * (state.i1Ma / Math.max(1, state.currentMa))) % step + step) % step;
+            for (let d = off1; d < bWidth; d += step) {
+                ctx.beginPath(); ctx.arc(bLeft + d, branchTop, 3.5, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // R2 가지 입자 (I2에 비례한 속도)
+            const off2 = ((state.particleOffset * (state.i2Ma / Math.max(1, state.currentMa))) % step + step) % step;
+            for (let d = off2; d < bWidth; d += step) {
+                ctx.beginPath(); ctx.arc(bLeft + d, branchBottom, 3.5, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+
+        function getPointOnRect(dist, left, right, top, bottom, w, h) {
+            if (dist < w) return { x: left + dist, y: top };
+            dist -= w;
+            if (dist < h) return { x: right, y: top + dist };
+            dist -= h;
+            if (dist < w) return { x: right - dist, y: bottom };
+            dist -= w;
+            return { x: left, y: bottom - dist };
+        }
+
+        // ==========================================
+        // 7. 실시간 V-I 특성 그래프 렌더링
+        // ==========================================
+        function drawGraph() {
+            const canvas = document.getElementById('graphCanvas');
+            const gCtx = canvas.getContext('2d');
+            const w = canvas.clientWidth;
+            const h = canvas.clientHeight;
+            gCtx.clearRect(0, 0, w, h);
+
+            const padL = 44;
+            const padR = 16;
+            const padT = 18;
+            const padB = 30;
+            const gw = w - padL - padR;
+            const gh = h - padT - padB;
+
+            const maxV = 24;   // X축 최대 24V
+            const maxMa = 500; // Y축 최대 500mA (퓨즈 한계선)
+
+            // 축 및 눈금선
+            gCtx.strokeStyle = state.isDark ? '#334155' : '#cbd5e1';
+            gCtx.lineWidth = 1;
+            gCtx.font = '10px Inter, monospace';
+            gCtx.fillStyle = state.isDark ? '#94a3b8' : '#64748b';
+
+            // Y축 눈금 (0, 250, 500mA)
+            [0, 250, 500].forEach(val => {
+                const y = padT + gh - (val / maxMa) * gh;
+                gCtx.beginPath(); gCtx.moveTo(padL, y); gCtx.lineTo(padL + gw, y); gCtx.stroke();
+                gCtx.textAlign = 'right';
+                gCtx.fillText(`${val}`, padL - 6, y + 3);
+            });
+
+            // X축 눈금 (0, 12, 24V)
+            [0, 12, 24].forEach(val => {
+                const x = padL + (val / maxV) * gw;
+                gCtx.beginPath(); gCtx.moveTo(x, padT); gCtx.lineTo(x, padT + gh); gCtx.stroke();
+                gCtx.textAlign = 'center';
+                gCtx.fillText(`${val}V`, x, padT + gh + 14);
+            });
+
+            // 축 제목
+            gCtx.fillText('전압 (V)', padL + gw / 2, h - 4);
+            gCtx.save();
+            gCtx.translate(12, padT + gh / 2);
+            gCtx.rotate(-Math.PI / 2);
+            gCtx.fillText('전류 (mA)', 0, 0);
+            gCtx.restore();
+
+            // 500mA 위험 한계 점선
+            gCtx.strokeStyle = 'rgba(239, 68, 68, 0.5)';
+            gCtx.setLineDash([4, 4]);
+            gCtx.beginPath();
+            gCtx.moveTo(padL, padT);
+            gCtx.lineTo(padL + gw, padT);
+            gCtx.stroke();
+            gCtx.setLineDash([]);
+
+            // 현재 저항(R_eq)에 따른 V-I 비례 직선 (기울기 = 1/R_eq)
+            gCtx.strokeStyle = '#38bdf8';
+            gCtx.lineWidth = 2.5;
+            gCtx.beginPath();
+            gCtx.moveTo(padL, padT + gh); // (0, 0)
+
+            const endV = Math.min(maxV, (maxMa / 1000) * state.rEq);
+            const endMa = (endV / state.rEq) * 1000;
+            const endX = padL + (endV / maxV) * gw;
+            const endY = padT + gh - (endMa / maxMa) * gh;
+            gCtx.lineTo(endX, endY);
+            gCtx.stroke();
+
+            // 현재 동작점 (Operating Point) 표시
+            if (state.switchClosed && !state.fuseBlown) {
+                const curX = padL + (state.voltage / maxV) * gw;
+                const curY = padT + gh - (Math.min(state.currentMa, maxMa) / maxMa) * gh;
+
+                // 점선 가이드
+                gCtx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+                gCtx.setLineDash([3, 3]);
+                gCtx.beginPath();
+                gCtx.moveTo(curX, padT + gh);
+                gCtx.lineTo(curX, curY);
+                gCtx.lineTo(padL, curY);
+                gCtx.stroke();
+                gCtx.setLineDash([]);
+
+                // 빨간/노란 동작점 원
+                gCtx.fillStyle = '#ef4444';
+                gCtx.beginPath();
+                gCtx.arc(curX, curY, 5.5, 0, Math.PI * 2);
+                gCtx.fill();
+                gCtx.strokeStyle = '#ffffff';
+                gCtx.lineWidth = 1.5;
+                gCtx.stroke();
+            }
+        }
+
+        // ==========================================
+        // 8. 초기 실행
+        // ==========================================
+        window.onload = function() {
+            resizeCanvases();
+            updateSimulation();
+            requestAnimationFrame(animateCircuit);
+        };
+    </script>
+</body>
+</html>
